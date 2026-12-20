@@ -5,9 +5,9 @@ const path = require('path');
 const querystring = require('querystring');
 
 const ROOT = process.cwd();
-const TMP_STATE = '/tmp/gamevoo_state_v5.json';
+const TMP_STATE = '/tmp/gamevoo_state_v6.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 const VIP_SRC_CACHE = new Map();
 
 function e(s) {
@@ -78,6 +78,19 @@ function loadCatalog() {
   return RAW_CATALOG_CACHE;
 }
 
+let RAW_Y8_CACHE = null;
+function loadY8Catalog() {
+  if (RAW_Y8_CACHE) return RAW_Y8_CACHE;
+  try {
+    const raw = fs.readFileSync(path.join(ROOT, 'data', 'y8_games.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    RAW_Y8_CACHE = Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    RAW_Y8_CACHE = [];
+  }
+  return RAW_Y8_CACHE;
+}
+
 let RAW_PREMIUM_CACHE = null;
 function loadPremium() {
   if (RAW_PREMIUM_CACHE) return RAW_PREMIUM_CACHE;
@@ -140,17 +153,17 @@ function buildInitialState() {
 
   const settings = {
     site_name: 'Gamevoo Online',
-    tagline: 'Play 41,600+ free online & mobile games instantly in your browser',
+    tagline: 'Play 74,000+ free online & mobile games instantly in your browser',
     contact_email: 'contact@example.com',
     accent: '#6842ff',
     accent2: '#8668ff',
     default_theme: 'dark',
     theme_toggle: '1',
-    meta_title: 'Gamevoo Online — Play 41,600+ Free Online & Mobile HTML5 Games',
-    meta_description: 'Play 41,600+ free online games, mobile games, and browser games instantly on Gamevoo Online (gamevoo.online). Action, Racing, Puzzle, 2 Player, 3D & Premium VIP games—no downloads required!',
-    meta_keywords: 'gamevoo online, gamevoo, gamevoo games, gamevo online, online games, free online games, mobile games, browser games, html5 games, instant play games, no download games, free web games, unblocked browser games, car racing games, action games, shooting games, puzzle games, arcade games, 2 player games, multiplayer online games, 3d webgl games, casual games, girl games, boys games, simulator games, rpg games, horror games',
+    meta_title: 'Gamevoo Online — Play 74,000+ Free Online, Bike, Wrestling, Car & Mobile Games',
+    meta_description: 'Play 74,000+ free online games, bike games online, wrestling games, car racing, 2 player & mobile browser games instantly on Gamevoo Online (gamevoo.online). No download required!',
+    meta_keywords: 'gamevoo online, gamevoo, gamevoo games, gamevo online, online games, free online games, 50k plus games, 74k games, 80k online games, 100k games, mobile games, browser games, html5 games, instant play games, no download games, free web games, unblocked browser games, wrestling games online, free wrestling browser games, bike games online, online motorcycle games, dirt bike stunt games, free car games online, car racing games, open world car games browser, drift car games online, action games, shooting games, puzzle games, arcade games, 2 player games online, 1v1 games online, shared keyboard games, multiplayer online games, 3d webgl games, casual games, girl games, boys games, simulator games, rpg games, horror games, soccer games, strategy games, io games',
     footer_text: '',
-    home_about: '<h2>Welcome to {site_name} — 41,600+ Free Online &amp; Mobile Games</h2><p>{site_name} (<strong>gamevoo.online</strong>) is your instant-play arcade where you can jump straight into <strong>41,600+ free online games</strong> and mobile HTML5 games right in your browser—no downloads, no installs, and smooth play across desktop, tablet, and mobile.</p><p>Explore 20 classic categories plus <strong>28 Premium VIP collections</strong> featuring Action, Car Racing, Puzzles, Shooting, Simulators, RPG, Horror, Strategy, 2 Player, and .io games—updated and rotated every 15 minutes so there is always something fresh to play.</p>',
+    home_about: '<h2>Welcome to {site_name} — 74,000+ Free Online &amp; Mobile Games</h2><p>{site_name} (<strong>gamevoo.online</strong>) is your instant-play arcade where you can jump straight into <strong>74,000+ free online games</strong>—combining HTML5, WebGL, Car Racing, Bike Stunt, Wrestling, Action, Puzzle, Open-World, 2 Player, and <strong>Premium VIP</strong> titles right in your browser with zero downloads.</p><p>Explore 20 classic categories plus <strong>28 Premium VIP collections</strong> updated and rotated every 15 minutes so there is always something fresh to play across desktop, tablet, and mobile.</p>',
     per_page: '48',
     blog_per_page: '10',
     home_posts: '6',
@@ -198,8 +211,9 @@ function buildInitialState() {
   };
 
   const catalog = loadCatalog();
-  const seeded = catalog;
+  const y8Catalog = loadY8Catalog();
   const categories = [];
+  const catByName = new Map();
   const games = [];
   const usedSlugs = new Set();
   const usedHashes = new Set();
@@ -218,7 +232,7 @@ function buildInitialState() {
 
   function getOrCreateCat(name) {
     const clean = String(name || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Arcade';
-    let found = categories.find((c) => c.name === clean);
+    let found = catByName.get(clean);
     if (found) return found;
     found = {
       id: categories.length + 1,
@@ -227,10 +241,11 @@ function buildInitialState() {
       description: '',
     };
     categories.push(found);
+    catByName.set(clean, found);
     return found;
   }
 
-  seeded.forEach((g, idx) => {
+  catalog.forEach((g, idx) => {
     const title = cleanText(g.t, 120);
     const u = String(g.u || '').trim();
     const thumb = String(g.i || '').trim();
@@ -250,11 +265,39 @@ function buildInitialState() {
       url_hash: h,
       category_id: cat.id,
       plays: ((idx * 137 + 42) % 980) + 25,
-      featured: idx < 12 ? 1 : 0,
+      featured: idx < 8 ? 1 : 0,
       status: 1,
       is_premium: 0,
       premium_sections: [],
       created_at: new Date(now - ((idx % 14) * 86400 + idx * 1020) * 1000).toISOString(),
+    });
+  });
+
+  y8Catalog.forEach((g, idx) => {
+    const title = cleanText(g.t, 120);
+    const u = String(g.u || '').trim();
+    const thumb = String(g.i || '').trim();
+    if (!title || !u || !thumb) return;
+    const h = urlHash(u);
+    if (usedHashes.has(h)) return;
+    usedHashes.add(h);
+    const cat = getOrCreateCat(g.c || 'Arcade');
+    games.push({
+      id: games.length + 1,
+      title,
+      slug: fastSlug(title),
+      description: cleanText(g.d || '', 4000),
+      thumb,
+      banner: '',
+      url: u,
+      url_hash: h,
+      category_id: cat.id,
+      plays: Number(g.p || ((idx * 137 + 75) % 4500) + 80),
+      featured: idx < 4 ? 1 : 0,
+      status: 1,
+      is_premium: 0,
+      premium_sections: [],
+      created_at: new Date(now - ((idx % 12) * 86400 + idx * 90) * 1000).toISOString(),
     });
   });
 
@@ -420,12 +463,64 @@ function buildVipIframeUrl(rawUrl, appId, originUrl = 'https://www.gamevoo.onlin
   return `${rawUrl}${sep}sdk=${encodeURIComponent('/sdk/_/v2.js')}#origin=${encodeURIComponent(cleanOrigin)}&app-id=${appId}&device-type=${deviceType}`;
 }
 
-function resolveVipFrameUrl(appId) {
+function resolveVipHtmlFallback(targetUrl) {
+  return new Promise((resolve) => {
+    let parsed;
+    try { parsed = new URL(targetUrl); } catch (_) { return resolve(''); }
+    const req = https.get(
+      {
+        hostname: parsed.hostname,
+        port: 443,
+        path: parsed.pathname + parsed.search,
+        family: 4,
+        timeout: 4500,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          Referer: 'https://playhop.com/',
+        },
+      },
+      (r) => {
+        if (r.statusCode !== 200) {
+          r.resume();
+          return resolve('');
+        }
+        let html = '';
+        r.on('data', (c) => {
+          html += c;
+          if (html.length > 900000) req.destroy();
+        });
+        r.on('end', () => {
+          const m = /"(?:gameSrc|url)"\s*:\s*"(https:\\\/\\\/app-[^"]+|https:\/\/app-[^"]+)"/.exec(html);
+          if (m && m[1]) {
+            const clean = m[1].replace(/\\\//g, '/').split('#')[0].trim();
+            if (/^https:\/\//i.test(clean)) return resolve(clean);
+          }
+          resolve('');
+        });
+      }
+    );
+    req.on('timeout', () => { req.destroy(); resolve(''); });
+    req.on('error', () => resolve(''));
+  });
+}
+
+function resolveVipFrameUrl(appId, pageUrl = '') {
   const idNum = Number(appId) || 0;
   if (!idNum) return Promise.resolve('');
   if (VIP_SRC_CACHE.has(idNum)) return Promise.resolve(VIP_SRC_CACHE.get(idNum));
   return new Promise((resolve) => {
     const payload = JSON.stringify({ appID: idNum, format: 'app' });
+    const finishWithFallback = async () => {
+      const fbUrl = pageUrl && /^https:\/\/playhop\.com\/app\//i.test(pageUrl)
+        ? pageUrl
+        : `https://playhop.com/app/${idNum}`;
+      const extracted = await resolveVipHtmlFallback(fbUrl);
+      if (extracted) {
+        if (VIP_SRC_CACHE.size > 4000) VIP_SRC_CACHE.clear();
+        VIP_SRC_CACHE.set(idNum, extracted);
+      }
+      resolve(extracted || '');
+    };
     const req = https.request(
       {
         hostname: 'playhop.com',
@@ -433,7 +528,7 @@ function resolveVipFrameUrl(appId) {
         path: '/api/catalogue/v2/get_game?lang=en',
         method: 'POST',
         family: 4,
-        timeout: 2600,
+        timeout: 4500,
         headers: {
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(payload),
@@ -457,15 +552,15 @@ function resolveVipFrameUrl(appId) {
               return resolve(u);
             }
           } catch (_) { }
-          resolve('');
+          finishWithFallback();
         });
       }
     );
     req.on('timeout', () => {
       req.destroy();
-      resolve('');
+      finishWithFallback();
     });
-    req.on('error', () => resolve(''));
+    req.on('error', () => finishWithFallback());
     req.write(payload);
     req.end();
   });
@@ -864,7 +959,7 @@ function renderHome(st, baseUrl) {
     arr.push(g);
   }
 
-  // Build rotating pools across all 41,600+ games (refreshed every 15 minutes)
+  // Build rotating pools across all 74,000+ games (refreshed every 15 minutes)
   const heroGames = mixedRotatingSlice(baseGames, premGames, 7, bucket, 1);
   const featured = mixedRotatingSlice(baseGames, premGames, 8, bucket, 3);
   const topPool = [...pubGames].sort((a, b) => b.plays - a.plays || b.id - a.id).slice(0, 1500);
@@ -1917,7 +2012,8 @@ module.exports = async (req, res) => {
 
   if (seg[0] === 'api' && seg[1] === 'vip-src' && seg.length === 2) {
     const appId = parseInt(qs.id || '0', 10) || 0;
-    const rawUrl = appId ? await resolveVipFrameUrl(appId) : '';
+    const matchVip = appId ? st.games.find((x) => x.is_premium && vipAppId(x) === appId) : null;
+    const rawUrl = appId ? await resolveVipFrameUrl(appId, matchVip ? matchVip.url : '') : '';
     const dev = qs.mobile === '1' ? 'mobile' : 'desktop';
     const src = rawUrl ? buildVipIframeUrl(rawUrl, appId, baseUrl, dev) : '';
     return send(res, JSON.stringify({ ok: Boolean(src), src }), 200, 'application/json; charset=utf-8', {
@@ -2009,7 +2105,7 @@ module.exports = async (req, res) => {
       const appId = vipAppId(g);
       let gSrc = frameSrc(g, st);
       if (g.is_premium && appId) {
-        const rawCdn = await resolveVipFrameUrl(appId);
+        const rawCdn = await resolveVipFrameUrl(appId, g.url);
         const isMobUa = /Mobi|Android|iPhone|iPad/i.test(String(req.headers['user-agent'] || ''));
         gSrc = rawCdn ? buildVipIframeUrl(rawCdn, appId, baseUrl, isMobUa ? 'mobile' : 'desktop') : '';
       }

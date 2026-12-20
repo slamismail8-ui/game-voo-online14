@@ -323,6 +323,7 @@
       if (bridgeReady) return;
       bridgeReady = true;
       var isMob = window.innerWidth <= 900 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      var devType = isMob ? 'mobile' : 'desktop';
       function readStore(key, fallback) {
         try {
           var v = localStorage.getItem(key);
@@ -332,24 +333,83 @@
       function writeStore(key, val) {
         try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
       }
+      function replyTo(target, payload) {
+        if (!target || typeof target.postMessage !== 'function') return;
+        try { target.postMessage(payload, '*'); } catch (_) {}
+      }
+      function buildEnv() {
+        var nowMs = Date.now();
+        return {
+          APP_VERSION: '2.0.0',
+          app: { id: String(activeAppId || '') },
+          browser: { lang: 'en' },
+          clid: null,
+          i18n: { lang: 'en', tld: 'com' },
+          isStickyBannerEnabled: false,
+          isWorldWide: true,
+          isYandexApp: false,
+          isTelegram: false,
+          useLSWrapperWithLoad: true,
+          parentTimeOrigin: (typeof performance !== 'undefined' && performance.timeOrigin) ? performance.timeOrigin : nowMs,
+          serverTime: nowMs,
+          sdkBackendURL: 'https://games-sdk.playhop.com/games/api/sdk/v1',
+          multiplayer: { inviteParams: null, isInstantMultiplayer: false },
+          data: { baseUrl: '' },
+          params: { payload: '' },
+          payload: '',
+          request: { expBoxesCrypted: '', experiments: '' },
+          serviceName: 'playhop',
+          serviceHostname: 'playhop',
+          moneyCodeSymbol: 'HOP'
+        };
+      }
+      function buildOptions() {
+        return {
+          deviceType: devType,
+          hasAuth: false,
+          partnerId: '',
+          rewardedVideoPartnerId: '',
+          features: { LoadingAPI: true, GameplayAPI: true },
+          signed: false,
+          advBlocks: {
+            desktop: { fullscreen: { blockID: '' }, rewarded: { blockID: '' } },
+            mobile: { fullscreen: { blockID: '' }, rewarded: { blockID: '' } },
+            fullscreen: 'R-I-320442-1',
+            fullscreen_landscape: 'R-I-320442-1'
+          },
+          screen: { fullscreen: false, orientation: { value: null, lock: true } },
+          adv: {}
+        };
+      }
       window.addEventListener('message', function (ev) {
+        if (!ev || ev.source === window) return;
         var f = p.querySelector('iframe');
-        if (!f || !f.contentWindow || ev.source !== f.contentWindow) return;
+        var targetWin = ev.source || (f && f.contentWindow);
+        if (!targetWin) return;
         var raw = ev.data;
         if (typeof raw === 'string') {
           try { raw = JSON.parse(raw); } catch (_) { return; }
           if (raw && raw.source === 'YandexGamesSDK' && raw.actionName === 'GET_IFRAME_ORIGIN_SRC' && raw.messageId) {
-            f.contentWindow.postMessage(JSON.stringify({ messageId: raw.messageId, payload: f.src }), '*');
+            replyTo(targetWin, JSON.stringify({ messageId: raw.messageId, payload: f ? f.src : '' }));
+            return;
           }
-          return;
         }
         if (!raw || typeof raw !== 'object' || raw.source !== 'YandexGamesSDK') return;
         var t = raw.type, act = raw.action, reqData = raw.data || {}, data = {};
         var lsKey = 'gvo_ls_' + String(activeAppId || '0');
+        var pDataKey = 'gvo_pdata_' + String(activeAppId || '0');
+        var pStatsKey = 'gvo_pstats_' + String(activeAppId || '0');
         if (t === 'local-storage') {
           var lsMap = readStore(lsKey, {});
           if (act === 'get-all') {
-            f.contentWindow.postMessage({ source: 'YandexGamesSDK', type: 'local-storage', action: 'get-all', data: lsMap }, '*');
+            data = lsMap;
+            if (!raw.messageId) {
+              replyTo(targetWin, { source: 'YandexGamesSDK', type: 'local-storage', action: 'get-all', data: lsMap });
+              return;
+            }
+          } else if (act === 'get' && reqData.key != null) {
+            var kStr = String(reqData.key);
+            data = { value: Object.prototype.hasOwnProperty.call(lsMap, kStr) ? lsMap[kStr] : null };
           } else if (act === 'set' && reqData.key != null) {
             lsMap[String(reqData.key)] = String(reqData.value == null ? '' : reqData.value);
             writeStore(lsKey, lsMap);
@@ -365,54 +425,71 @@
         }
         if (!raw.messageId) return;
         if (t === 'environment' && act === 'get') {
-          data = {
-            APP_VERSION: '2.0.0',
-            app: { id: String(activeAppId || '') },
-            browser: { lang: 'en' },
-            i18n: { lang: 'en', tld: 'com' },
-            isStickyBannerEnabled: false,
-            isWorldWide: true,
-            isYandexApp: false,
-            isTelegram: false,
-            data: {},
-            params: { payload: '' },
-            request: {},
-            serviceName: 'playhop',
-            moneyCodeSymbol: 'HOP'
-          };
+          var envObj = buildEnv();
+          var optsObj = buildOptions();
+          if (raw.params && raw.params.withOptions) {
+            data = { enviroment: envObj, environment: envObj, options: optsObj };
+          } else {
+            data = envObj;
+          }
         } else if (t === 'options' && act === 'get') {
-          data = {
-            deviceType: isMob ? 'mobile' : 'desktop',
-            hasAuth: false,
-            features: { LoadingAPI: true, GameplayAPI: true },
-            signed: false,
-            advBlocks: { fullscreen: 'R-I-320442-1', fullscreen_landscape: 'R-I-320442-1' },
-            screen: { fullscreen: false, orientation: { value: null, lock: true } },
-            adv: {}
-          };
+          data = buildOptions();
         } else if (t === 'guard') {
           data = { result: true };
-        } else if (t === 'varioqub') {
-          data = {};
+        } else if (t === 'varioqub' || t === 'flags') {
+          data = t === 'flags' ? { flags: {} } : {};
+        } else if (t === 'features' || t === 'loading-api' || t === 'gameplay-api') {
+          data = { ok: true };
+        } else if (t === 'server-time') {
+          var nowT = Date.now();
+          data = { serverTime: nowT, time: nowT };
+        } else if (t === 'device-info') {
+          data = { type: devType };
+        } else if (t === 'safe-area') {
+          data = { top: 0, right: 0, bottom: 0, left: 0 };
+        } else if (t === 'multiplayer') {
+          data = { sessions: [], roomId: null, inviteParams: null, isInstantMultiplayer: false };
         } else if (t === 'auth') {
           data = { hasAuth: false };
-        } else if (t === 'player' && act === 'fetch') {
-          data = {
-            data: {
-              scopePermissions: { avatar: 'forbid', public_name: 'forbid' },
-              uniqueID: 'gvo_guest',
-              publicName: 'Player',
-              mode: 'lite',
-              authorized: false
-            },
-            signature: ''
-          };
+        } else if (t === 'player') {
+          if (act === 'fetch' || act === 'get' || !act) {
+            data = {
+              data: {
+                scopePermissions: { avatar: 'forbid', public_name: 'forbid' },
+                uniqueID: 'gvo_guest',
+                publicName: 'Player',
+                mode: 'lite',
+                authorized: false
+              },
+              signature: ''
+            };
+          } else if (act === 'get-data') {
+            data = { data: readStore(pDataKey, {}) };
+          } else if (act === 'set-data') {
+            writeStore(pDataKey, reqData.data || reqData || {});
+            data = { ok: true };
+          } else if (act === 'get-stats') {
+            data = { stats: readStore(pStatsKey, {}) };
+          } else if (act === 'set-stats') {
+            writeStore(pStatsKey, reqData.stats || reqData || {});
+            data = { ok: true };
+          } else if (act === 'increment-stats') {
+            var curSt = readStore(pStatsKey, {});
+            var inc = reqData.increments || reqData.stats || reqData || {};
+            for (var ik in inc) {
+              if (Object.prototype.hasOwnProperty.call(inc, ik)) {
+                curSt[ik] = (Number(curSt[ik]) || 0) + (Number(inc[ik]) || 0);
+              }
+            }
+            writeStore(pStatsKey, curSt);
+            data = { stats: curSt };
+          } else if (act === 'get-ids-per-game') {
+            data = { data: [] };
+          }
         } else if (t === 'fetch') {
           var fUrl = String(reqData.url || '');
           var fOpts = reqData.options || {};
           var isPost = String(fOpts.method || 'GET').toUpperCase() === 'POST';
-          var pDataKey = 'gvo_pdata_' + String(activeAppId || '0');
-          var pStatsKey = 'gvo_pstats_' + String(activeAppId || '0');
           if (/\/data(?:-signed)?(?:\?|$)/i.test(fUrl)) {
             if (isPost && fOpts.body) {
               try { writeStore(pDataKey, JSON.parse(fOpts.body)); } catch (_) {}
@@ -420,6 +497,21 @@
             } else {
               data = { result: readStore(pDataKey, {}) };
             }
+          } else if (/\/stats\/increment(?:-signed)?(?:\?|$)/i.test(fUrl)) {
+            var incMap = readStore(pStatsKey, {});
+            if (isPost && fOpts.body) {
+              try {
+                var ib = JSON.parse(fOpts.body);
+                var incObj = (ib && ib.stats) ? ib.stats : ib;
+                for (var sk in incObj) {
+                  if (Object.prototype.hasOwnProperty.call(incObj, sk)) {
+                    incMap[sk] = (Number(incMap[sk]) || 0) + (Number(incObj[sk]) || 0);
+                  }
+                }
+                writeStore(pStatsKey, incMap);
+              } catch (_) {}
+            }
+            data = { result: incMap };
           } else if (/\/stats(?:-signed)?(?:\?|$)/i.test(fUrl)) {
             if (isPost && fOpts.body) {
               try {
@@ -431,7 +523,32 @@
             } else {
               data = { result: readStore(pStatsKey, {}) };
             }
-          } else if (/\/leaderboards/i.test(fUrl)) {
+          } else if (/\/leaderboards?\/player-entry/i.test(fUrl)) {
+            data = {
+              result: {
+                score: 0,
+                rank: 0,
+                formattedScore: '0',
+                player: {
+                  uniqueID: 'gvo_guest',
+                  publicName: 'Player',
+                  scopePermissions: { avatar: 'forbid', public_name: 'forbid' }
+                }
+              }
+            };
+          } else if (/\/leaderboards?\/descr/i.test(fUrl)) {
+            data = {
+              result: {
+                app_id: Number(activeAppId) || 0,
+                default: true,
+                name: 'top',
+                title: { en: 'Top' },
+                description: { invert_sort_order: false, score_format: { options: { decimal_offset: 0 }, type: 'numeric' } }
+              }
+            };
+          } else if (/\/leaderboards?\/score/i.test(fUrl)) {
+            data = { result: { ok: true } };
+          } else if (/\/leaderboards?/i.test(fUrl)) {
             data = {
               result: {
                 entries: [],
@@ -444,6 +561,14 @@
                 }
               }
             };
+          } else if (/\/bonuses\//i.test(fUrl)) {
+            data = { result: { items: [], data: [] } };
+          } else if (/\/games\/available|\bgame\/available/i.test(fUrl)) {
+            data = { result: { games: [], isAvailable: false } };
+          } else if (/\/player-ids-per-game/i.test(fUrl)) {
+            data = { result: { data: [] } };
+          } else if (/flags/i.test(fUrl)) {
+            data = { result: {} };
           } else {
             data = { result: {} };
           }
@@ -451,20 +576,20 @@
           if (act === 'get-disabled-state') data = { value: false };
           else if (act === 'adv-show-fullscreen') {
             setTimeout(function () {
-              if (f.contentWindow) f.contentWindow.postMessage({ source: 'YandexGamesSDK', type: 'adv-manager', action: 'adv-callback-open', data: {} }, '*');
+              replyTo(targetWin, { source: 'YandexGamesSDK', type: 'adv-manager', action: 'adv-callback-open', data: {} });
             }, 15);
             setTimeout(function () {
-              if (f.contentWindow) f.contentWindow.postMessage({ source: 'YandexGamesSDK', type: 'adv-manager', action: 'adv-callback-close', data: { wasShown: false } }, '*');
+              replyTo(targetWin, { source: 'YandexGamesSDK', type: 'adv-manager', action: 'adv-callback-close', data: { wasShown: false } });
             }, 60);
           } else if (act === 'adv-show-rewarded-video') {
             setTimeout(function () {
-              if (f.contentWindow) f.contentWindow.postMessage({ source: 'YandexGamesSDK', type: 'adv-manager', action: 'rewarded-video-callback-open', data: {} }, '*');
+              replyTo(targetWin, { source: 'YandexGamesSDK', type: 'adv-manager', action: 'rewarded-video-callback-open', data: {} });
             }, 15);
             setTimeout(function () {
-              if (f.contentWindow) f.contentWindow.postMessage({ source: 'YandexGamesSDK', type: 'adv-manager', action: 'rewarded-video-callback-rewarded', data: {} }, '*');
+              replyTo(targetWin, { source: 'YandexGamesSDK', type: 'adv-manager', action: 'rewarded-video-callback-rewarded', data: {} });
             }, 40);
             setTimeout(function () {
-              if (f.contentWindow) f.contentWindow.postMessage({ source: 'YandexGamesSDK', type: 'adv-manager', action: 'rewarded-video-callback-close', data: {} }, '*');
+              replyTo(targetWin, { source: 'YandexGamesSDK', type: 'adv-manager', action: 'rewarded-video-callback-close', data: {} });
             }, 65);
           } else {
             data = { stickyAdvIsShowing: false, reason: 'UNKNOWN' };
@@ -485,14 +610,14 @@
         } else if (t === 'feedback') {
           data = act === 'request-review' ? { feedbackSent: false, reason: 'NO_AUTH' } : { value: false, reason: 'NO_AUTH' };
         }
-        f.contentWindow.postMessage({
+        replyTo(targetWin, {
           source: 'YandexGamesSDK',
           type: t,
           action: act,
           originMessageId: raw.messageId,
           originPayload: raw.payload,
           data: data
-        }, '*');
+        });
       });
     }
 
@@ -507,10 +632,11 @@
       f.src = finalSrc;
       f.id = 'gameFrame';
       f.title = d.title;
+      f.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
       f.setAttribute('allow', 'autoplay *; fullscreen *; gamepad *; accelerometer *; gyroscope *; clipboard-write *; midi *; xr-spatial-tracking *');
       f.setAttribute('allowfullscreen', '');
       f.setAttribute('scrolling', 'no');
-      if (!isVip && !/games\.s3\.yandex\.net|playhop\.com/i.test(finalSrc)) {
+      if (!isVip && !/games\.s3\.yandex\.net|playhop\.com|y8\.com/i.test(finalSrc)) {
         f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
       }
       if (cover) cover.style.display = 'none';
