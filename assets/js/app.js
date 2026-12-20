@@ -649,6 +649,8 @@
     function start() {
       var src = p.getAttribute('data-src') || '';
       var vipId = p.getAttribute('data-vip-id') || '';
+      var y8Slug = p.getAttribute('data-y8-slug') || '';
+      var y8Mode = p.getAttribute('data-y8-mode') || '';
       if (vipId) {
         activeAppId = vipId;
         if (src && !/playhop\.com/i.test(src)) {
@@ -672,6 +674,36 @@
           .catch(function () {
             play.disabled = false;
             play.innerHTML = '&#9654; Retry Play';
+          });
+        return;
+      }
+      if (y8Mode === 'external' && src) {
+        window.open(src, '_blank', 'noopener');
+        return;
+      }
+      if (y8Slug && (!src || /https?:\/\/(?:www\.)?y8\.com\/embed\//i.test(src))) {
+        play.disabled = true;
+        play.textContent = 'Loading game...';
+        fetch('/api/y8-src?slug=' + encodeURIComponent(y8Slug))
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            play.disabled = false;
+            if (res && res.ok && res.src) {
+              p.setAttribute('data-src', res.src);
+              p.setAttribute('data-y8-mode', res.mode || 'frame');
+              if (res.mode === 'external') {
+                play.innerHTML = '&#9654; Launch Game &#8599;';
+                window.open(res.src, '_blank', 'noopener');
+              } else {
+                mountFrame(res.src, false);
+              }
+            } else {
+              mountFrame(src, false);
+            }
+          })
+          .catch(function () {
+            play.disabled = false;
+            mountFrame(src, false);
           });
         return;
       }

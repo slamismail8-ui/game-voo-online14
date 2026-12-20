@@ -5,10 +5,11 @@ const path = require('path');
 const querystring = require('querystring');
 
 const ROOT = process.cwd();
-const TMP_STATE = '/tmp/gamevoo_state_v6.json';
+const TMP_STATE = '/tmp/gamevoo_state_v7.json';
 const ADMIN_SECRET_SHA256 = '53a4d21305df2f42acf717df5aa5a2f51fe7105497db3a3dfcfda0067a5e13a8';
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 const VIP_SRC_CACHE = new Map();
+const Y8_SRC_CACHE = new Map();
 
 function e(s) {
   return String(s == null ? '' : s)
@@ -153,17 +154,17 @@ function buildInitialState() {
 
   const settings = {
     site_name: 'Gamevoo Online',
-    tagline: 'Play 74,000+ free online & mobile games instantly in your browser',
+    tagline: 'Play 124,000+ free online & mobile games instantly in your browser',
     contact_email: 'contact@example.com',
     accent: '#6842ff',
     accent2: '#8668ff',
     default_theme: 'dark',
     theme_toggle: '1',
-    meta_title: 'Gamevoo Online — Play 74,000+ Free Online, Bike, Wrestling, Car & Mobile Games',
-    meta_description: 'Play 74,000+ free online games, bike games online, wrestling games, car racing, 2 player & mobile browser games instantly on Gamevoo Online (gamevoo.online). No download required!',
-    meta_keywords: 'gamevoo online, gamevoo, gamevoo games, gamevo online, online games, free online games, 50k plus games, 74k games, 80k online games, 100k games, mobile games, browser games, html5 games, instant play games, no download games, free web games, unblocked browser games, wrestling games online, free wrestling browser games, bike games online, online motorcycle games, dirt bike stunt games, free car games online, car racing games, open world car games browser, drift car games online, action games, shooting games, puzzle games, arcade games, 2 player games online, 1v1 games online, shared keyboard games, multiplayer online games, 3d webgl games, casual games, girl games, boys games, simulator games, rpg games, horror games, soccer games, strategy games, io games',
+    meta_title: 'Gamevoo Online — Play 124,000+ Free Online, Bike, Wrestling, Car & Mobile Games',
+    meta_description: 'Play 124,000+ free online games, bike games online, wrestling games, car racing, 2 player & mobile browser games instantly on Gamevoo Online (gamevoo.online). No download required!',
+    meta_keywords: 'gamevoo online, gamevoo, gamevoo games, gamevo online, online games, free online games, 50k plus games, 80k online games, 100k games, 124k games, mobile games, browser games, html5 games, instant play games, no download games, free web games, unblocked browser games, wrestling games online, free wrestling browser games, bike games online, online motorcycle games, dirt bike stunt games, free car games online, car racing games, open world car games browser, drift car games online, action games, shooting games, puzzle games, arcade games, 2 player games online, 1v1 games online, shared keyboard games, multiplayer online games, 3d webgl games, casual games, girl games, boys games, simulator games, rpg games, horror games, soccer games, strategy games, io games, flash games ruffle',
     footer_text: '',
-    home_about: '<h2>Welcome to {site_name} — 74,000+ Free Online &amp; Mobile Games</h2><p>{site_name} (<strong>gamevoo.online</strong>) is your instant-play arcade where you can jump straight into <strong>74,000+ free online games</strong>—combining HTML5, WebGL, Car Racing, Bike Stunt, Wrestling, Action, Puzzle, Open-World, 2 Player, and <strong>Premium VIP</strong> titles right in your browser with zero downloads.</p><p>Explore 20 classic categories plus <strong>28 Premium VIP collections</strong> updated and rotated every 15 minutes so there is always something fresh to play across desktop, tablet, and mobile.</p>',
+    home_about: '<h2>Welcome to {site_name} — 124,000+ Free Online &amp; Mobile Games</h2><p>{site_name} (<strong>gamevoo.online</strong>) is your instant-play arcade where you can jump straight into <strong>124,000+ free online games</strong>—combining HTML5, WebGL, Flash (via Ruffle), Car Racing, Bike Stunt, Wrestling, Action, Puzzle, Open-World, 2 Player, and <strong>Premium VIP</strong> titles right in your browser with zero downloads.</p><p>Explore 20 classic categories plus <strong>28 Premium VIP collections</strong> updated and rotated every 15 minutes so there is always something fresh to play across desktop, tablet, and mobile.</p>',
     per_page: '48',
     blog_per_page: '10',
     home_posts: '6',
@@ -275,7 +276,7 @@ function buildInitialState() {
 
   y8Catalog.forEach((g, idx) => {
     const title = cleanText(g.t, 120);
-    const u = String(g.u || '').trim();
+    const u = String(g.u || (g.s ? `https://www.y8.com/embed/${g.s}` : '')).trim();
     const thumb = String(g.i || '').trim();
     if (!title || !u || !thumb) return;
     const h = urlHash(u);
@@ -370,6 +371,11 @@ function buildInitialState() {
   try { headTxt = fs.readFileSync(path.join(ROOT, 'head.txt'), 'utf8'); } catch (_) { }
   try { adsTxt = fs.readFileSync(path.join(ROOT, 'ads.txt'), 'utf8'); } catch (_) { }
 
+  // Free raw JSON caches once MEM_STATE is built so 124k+ games fit comfortably in Lambda RAM.
+  RAW_CATALOG_CACHE = null;
+  RAW_Y8_CACHE = null;
+  RAW_PREMIUM_CACHE = null;
+
   return {
     settings,
     categories,
@@ -404,7 +410,6 @@ function getState() {
     }
   } catch (_) { }
   MEM_STATE = buildInitialState();
-  saveState(MEM_STATE);
   return MEM_STATE;
 }
 
@@ -455,6 +460,123 @@ function vipAppId(g) {
   if (g.vip_id) return Number(g.vip_id) || 0;
   const m = /-(\d+)$/.exec(String(g.url || '').trim());
   return m ? parseInt(m[1], 10) || 0 : 0;
+}
+
+function y8EmbedSlug(g) {
+  if (!g || g.is_premium) return '';
+  const m = /^https:\/\/(?:www\.)?y8\.com\/embed\/([a-z0-9_-]+)/i.exec(String(g.url || '').trim());
+  return m ? m[1] : '';
+}
+
+function isKnownEmbeddableY8Host(host) {
+  return /^(?:item-cdn\.y8\.com|storage\.y8\.com|cdn\.y8\.com|cdn2\.y8\.com|cdn2\.kidmons\.com|playgama\.com|.*\.playgama\.net|.*\.h5games\.usercontent\.goog)$/i.test(String(host || ''));
+}
+
+function checkFrameHeaders(targetUrl) {
+  return new Promise((resolve) => {
+    let parsed;
+    try { parsed = new URL(targetUrl); } catch (_) { return resolve({ ok: false, blocked: true }); }
+    const req = https.request(
+      {
+        hostname: parsed.hostname,
+        port: 443,
+        path: parsed.pathname + parsed.search,
+        method: 'HEAD',
+        family: 4,
+        timeout: 2400,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+      },
+      (r) => {
+        r.resume();
+        const xfo = String(r.headers['x-frame-options'] || '').toLowerCase();
+        const csp = String(r.headers['content-security-policy'] || '').toLowerCase();
+        const cspBlock = /frame-ancestors\s+([^;]+)/.exec(csp);
+        const hasRestrictiveCsp = Boolean(cspBlock && !cspBlock[1].includes('*'));
+        const blocked = r.statusCode >= 400 || xfo.includes('sameorigin') || xfo.includes('deny') || hasRestrictiveCsp;
+        resolve({ ok: r.statusCode < 400, blocked });
+      }
+    );
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, blocked: false }); });
+    req.on('error', () => resolve({ ok: false, blocked: false }));
+    req.end();
+  });
+}
+
+function resolveY8Frame(y8Slug) {
+  const cleanSlug = String(y8Slug || '').replace(/[^a-z0-9_-]/gi, '');
+  if (!cleanSlug) return Promise.resolve({ ok: false, mode: 'external', src: '' });
+  if (Y8_SRC_CACHE.has(cleanSlug)) return Promise.resolve(Y8_SRC_CACHE.get(cleanSlug));
+  const embedPage = `https://www.y8.com/embed/${cleanSlug}`;
+  return new Promise((resolve) => {
+    const cacheAndReturn = (resObj) => {
+      if (Y8_SRC_CACHE.size > 4000) Y8_SRC_CACHE.clear();
+      Y8_SRC_CACHE.set(cleanSlug, resObj);
+      resolve(resObj);
+    };
+    const req = https.get(
+      {
+        hostname: 'www.y8.com',
+        port: 443,
+        path: `/embed/${encodeURIComponent(cleanSlug)}`,
+        family: 4,
+        timeout: 4500,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        },
+      },
+      (r) => {
+        const xfo = String(r.headers['x-frame-options'] || '').toLowerCase();
+        if (r.statusCode !== 200 || xfo.includes('sameorigin') || xfo.includes('deny')) {
+          r.resume();
+          return cacheAndReturn({ ok: true, mode: 'external', src: `https://www.y8.com/games/${cleanSlug}` });
+        }
+        let html = '';
+        r.on('data', (c) => {
+          html += c;
+          if (html.length > 260000) req.destroy();
+        });
+        r.on('end', async () => {
+          // 1. Flash .swf -> play cleanly inside Ruffle (/y8-flash)
+          const swfM =
+            /<param[^>]+name=['"]movie['"][^>]+value=['"](https?:\/\/[^'"]+\.swf[^'"]*)['"]/i.exec(html) ||
+            /<embed[^>]+src=['"](https?:\/\/[^'"]+\.swf[^'"]*)['"]/i.exec(html);
+          if (swfM && swfM[1]) {
+            const swfUrl = swfM[1].replace(/&amp;/g, '&').trim();
+            return cacheAndReturn({ ok: true, mode: 'flash', src: `/y8-flash?swf=${encodeURIComponent(swfUrl)}` });
+          }
+
+          // 2. HTML5 inner <iframe class="embed-content" src="...">
+          const iframeM =
+            /<iframe[^>]+class=['"][^'"]*embed-content[^'"]*['"][^>]+src=['"]([^'"]+)['"]/i.exec(html) ||
+            /<iframe[^>]+src=['"]([^'"]+)['"][^>]+class=['"][^'"]*embed-content[^'"]*['"]/i.exec(html);
+          if (iframeM && iframeM[1]) {
+            let innerSrc = iframeM[1].replace(/&amp;/g, '&').trim();
+            if (innerSrc.startsWith('//')) innerSrc = 'https:' + innerSrc;
+            let host = '';
+            try { host = new URL(innerSrc).hostname.toLowerCase(); } catch (_) { }
+            // GameDistribution games reject unwhitelisted ancestor domains inside nested iframes.
+            if (/gamedistribution\.com$/i.test(host)) {
+              return cacheAndReturn({ ok: true, mode: 'external', src: embedPage });
+            }
+            if (isKnownEmbeddableY8Host(host)) {
+              return cacheAndReturn({ ok: true, mode: 'frame', src: innerSrc });
+            }
+            if (host) {
+              const hdr = await checkFrameHeaders(innerSrc);
+              if (hdr.blocked) {
+                return cacheAndReturn({ ok: true, mode: 'external', src: embedPage });
+              }
+              return cacheAndReturn({ ok: true, mode: 'frame', src: innerSrc });
+            }
+          }
+
+          return cacheAndReturn({ ok: true, mode: 'external', src: embedPage });
+        });
+      }
+    );
+    req.on('timeout', () => { req.destroy(); resolve({ ok: true, mode: 'frame', src: embedPage }); });
+    req.on('error', () => resolve({ ok: true, mode: 'frame', src: embedPage }));
+  });
 }
 
 function buildVipIframeUrl(rawUrl, appId, originUrl = 'https://www.gamevoo.online', deviceType = 'desktop') {
@@ -959,7 +1081,7 @@ function renderHome(st, baseUrl) {
     arr.push(g);
   }
 
-  // Build rotating pools across all 74,000+ games (refreshed every 15 minutes)
+  // Build rotating pools across all 124,000+ games (refreshed every 15 minutes)
   const heroGames = mixedRotatingSlice(baseGames, premGames, 7, bucket, 1);
   const featured = mixedRotatingSlice(baseGames, premGames, 8, bucket, 3);
   const topPool = [...pubGames].sort((a, b) => b.plays - a.plays || b.id - a.id).slice(0, 1500);
@@ -2010,6 +2132,28 @@ module.exports = async (req, res) => {
     return send(res, JSON.stringify({ items: chunk, hasMore: start + perPage < list.length, total: list.length }), 200, 'application/json; charset=utf-8');
   }
 
+  if (seg[0] === 'api' && seg[1] === 'y8-src' && seg.length === 2) {
+    const y8Slug = String(qs.slug || '').trim();
+    const resObj = y8Slug ? await resolveY8Frame(y8Slug) : { ok: false, mode: 'external', src: '' };
+    return send(res, JSON.stringify(resObj), 200, 'application/json; charset=utf-8', {
+      'Cache-Control': 'public, max-age=300, s-maxage=300',
+    });
+  }
+
+  if (seg[0] === 'y8-flash' && seg.length === 1) {
+    const rawSwf = String(qs.swf || '').trim();
+    let swfOk = false;
+    try {
+      const pu = new URL(rawSwf);
+      swfOk = pu.protocol === 'https:' && /\.y8\.com$/i.test(pu.hostname) && /\.swf(?:$|\?)/i.test(pu.pathname + pu.search);
+    } catch (_) { }
+    if (!swfOk) return send(res, 'Invalid SWF source', 400, 'text/plain; charset=utf-8');
+    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Gamevoo Flash Player</title><style>html,body,#playerBox{margin:0;padding:0;width:100vw;height:100vh;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}ruffle-player{width:100%;height:100%;display:block}</style></head><body><div id="playerBox"></div><script src="https://unpkg.com/@ruffle-rs/ruffle"></script><script>(function(){window.RufflePlayer=window.RufflePlayer||{};function boot(){var r=window.RufflePlayer.newest();var p=r.createPlayer();p.style.width='100%';p.style.height='100%';document.getElementById('playerBox').appendChild(p);p.load({url:${JSON.stringify(rawSwf)},autoplay:'on',unmuteOverlay:'hidden',letterbox:'on',scale:'showAll',quality:'high'});}if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',boot);}else{boot();}})();</script></body></html>`;
+    return send(res, html, 200, 'text/html; charset=utf-8', {
+      'Cache-Control': 'public, max-age=3600, s-maxage=3600',
+    });
+  }
+
   if (seg[0] === 'api' && seg[1] === 'vip-src' && seg.length === 2) {
     const appId = parseInt(qs.id || '0', 10) || 0;
     const matchVip = appId ? st.games.find((x) => x.is_premium && vipAppId(x) === appId) : null;
@@ -2103,22 +2247,38 @@ module.exports = async (req, res) => {
       const sideGames = related.slice(0, 14).map((r, i) => gameCard(r, i < 6 ? (i % 2 === 0 ? 'Hot' : 'Top rated') : 'New')).join('');
       const bottomGames = gameGrid(related.slice(14, 26), 'grid-sm', (_, i) => (i % 3 === 0 ? 'Hot' : i % 3 === 1 ? 'Top rated' : ''));
       const appId = vipAppId(g);
+      const y8Slug = y8EmbedSlug(g);
       let gSrc = frameSrc(g, st);
+      let y8Mode = '';
       if (g.is_premium && appId) {
         const rawCdn = await resolveVipFrameUrl(appId, g.url);
         const isMobUa = /Mobi|Android|iPhone|iPad/i.test(String(req.headers['user-agent'] || ''));
         gSrc = rawCdn ? buildVipIframeUrl(rawCdn, appId, baseUrl, isMobUa ? 'mobile' : 'desktop') : '';
+      } else if (y8Slug) {
+        const y8Res = await resolveY8Frame(y8Slug);
+        if (y8Res && y8Res.src) {
+          gSrc = y8Res.src;
+          y8Mode = y8Res.mode || 'frame';
+        }
       }
       const vipBadge = g.is_premium ? `<a class="eg-badge eg-badge-vip" href="/premium" style="position:static;display:inline-block;vertical-align:middle;margin-right:6px">VIP</a>` : '';
+      const playLabel = y8Mode === 'external' ? '&#9654; Launch Game &#8599;' : '&#9654; Play Now';
+      const subLabel = g.is_premium
+        ? '&#11088; VIP Game &middot; Free &middot; No download &middot; Plays in your browser'
+        : y8Mode === 'external'
+          ? 'Free &middot; Opens fullscreen in a clean game window (publisher domain rule)'
+          : y8Mode === 'flash'
+            ? 'Free &middot; Instant Flash player (Ruffle) &middot; No download required'
+            : 'Free &middot; No download &middot; Plays in your browser';
       const body = `
 <div class="game-layout eg-player-layout">
   <div class="game-main">
-    <div class="player" id="player" data-src="${e(gSrc)}" data-vip-id="${e(appId || '')}" data-launch="frame">
+    <div class="player" id="player" data-src="${e(gSrc)}" data-vip-id="${e(appId || '')}" data-y8-slug="${e(y8Slug)}" data-y8-mode="${e(y8Mode)}" data-launch="${y8Mode === 'external' ? 'external' : 'frame'}">
       <div class="cover" style="background-image:url('${e(bgImg)}')">
         <div class="cover-in">
           <img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" width="200" height="150">
-          <button type="button" class="btn-play" id="playBtn">&#9654; Play Now</button>
-          <small>${g.is_premium ? '&#11088; VIP Game &middot; ' : ''}Free &middot; No download &middot; Plays in your browser</small>
+          <button type="button" class="btn-play" id="playBtn">${playLabel}</button>
+          <small>${subLabel}</small>
         </div>
       </div>
     </div>
