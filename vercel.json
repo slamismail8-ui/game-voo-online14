@@ -2,7 +2,7 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{data/catalog.json,data/premium_games.json,includes/seed_content.php,head.txt,ads.txt,includes/mcp_server.js}"
+      "includeFiles": "{data/catalog.json,data/premium_games.json,includes/seed_content.php,head.txt,ads.txt,app-ads.txt,includes/mcp_server.js}"
     }
   },
   "routes": [
@@ -21,6 +21,10 @@
     {
       "src": "/ads.txt",
       "dest": "/ads.txt"
+    },
+    {
+      "src": "/app-ads.txt",
+      "dest": "/app-ads.txt"
     },
     {
       "src": "/(.*)",

@@ -2135,6 +2135,13 @@ ${renderAd(st, 'game_related', true)}`;
     return send(res, 'google-site-verification: google6fc1f558a106b9a5.html\n', 200, 'text/html; charset=utf-8');
   }
 
+  if (clean === 'app-ads.txt') {
+    try {
+      const appAds = fs.readFileSync(path.join(ROOT, 'app-ads.txt'), 'utf8');
+      return send(res, appAds, 200, 'text/plain; charset=utf-8');
+    } catch (_) { }
+  }
+
   if (clean === 'robots.txt') {
     const txt = `User-agent: *\nAllow: /\nDisallow: /adminpannel/\nDisallow: /install/\nDisallow: /search\nDisallow: /adframe\nDisallow: /api/\n\nSitemap: ${baseUrl}sitemap.xml\n`;
     return send(res, txt, 200, 'text/plain; charset=utf-8');
