@@ -636,7 +636,7 @@
       f.setAttribute('allow', 'autoplay *; fullscreen *; gamepad *; accelerometer *; gyroscope *; clipboard-write *; midi *; xr-spatial-tracking *');
       f.setAttribute('allowfullscreen', '');
       f.setAttribute('scrolling', 'no');
-      if (!isVip && !/games\.s3\.yandex\.net|playhop\.com|y8\.com/i.test(finalSrc)) {
+      if (!isVip && !/games\.s3\.yandex\.net|playhop\.com|y8\.com|gamedistribution\.com/i.test(finalSrc)) {
         f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms allow-pointer-lock allow-orientation-lock allow-modals allow-popups-to-escape-sandbox allow-presentation');
       }
       if (cover) cover.style.display = 'none';
@@ -677,33 +677,28 @@
           });
         return;
       }
-      if (y8Mode === 'external' && src) {
-        window.open(src, '_blank', 'noopener');
-        return;
-      }
-      if (y8Slug && (!src || /https?:\/\/(?:www\.)?y8\.com\/embed\//i.test(src))) {
+      if (y8Slug && (!src || y8Mode === 'external' || /^https?:\/\/(?:www\.)?y8\.com\/(?:embed|games)\//i.test(src))) {
         play.disabled = true;
         play.textContent = 'Loading game...';
         fetch('/api/y8-src?slug=' + encodeURIComponent(y8Slug))
           .then(function (r) { return r.json(); })
           .then(function (res) {
             play.disabled = false;
-            if (res && res.ok && res.src) {
-              p.setAttribute('data-src', res.src);
-              p.setAttribute('data-y8-mode', res.mode || 'frame');
-              if (res.mode === 'external') {
-                play.innerHTML = '&#9654; Launch Game &#8599;';
-                window.open(res.src, '_blank', 'noopener');
-              } else {
-                mountFrame(res.src, false);
-              }
-            } else {
-              mountFrame(src, false);
+            var target = (res && res.ok && res.src) ? res.src : src;
+            if (!target || /^https?:\/\/(?:www\.)?y8\.com\/games\//i.test(target)) {
+              target = 'https://www.y8.com/embed/' + encodeURIComponent(y8Slug);
             }
+            p.setAttribute('data-src', target);
+            p.setAttribute('data-y8-mode', 'frame');
+            mountFrame(target, false);
           })
           .catch(function () {
             play.disabled = false;
-            mountFrame(src, false);
+            var target = src;
+            if (!target || /^https?:\/\/(?:www\.)?y8\.com\/games\//i.test(target)) {
+              target = 'https://www.y8.com/embed/' + encodeURIComponent(y8Slug);
+            }
+            mountFrame(target, false);
           });
         return;
       }

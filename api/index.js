@@ -504,7 +504,7 @@ function checkFrameHeaders(targetUrl) {
 
 function resolveY8Frame(y8Slug) {
   const cleanSlug = String(y8Slug || '').replace(/[^a-z0-9_-]/gi, '');
-  if (!cleanSlug) return Promise.resolve({ ok: false, mode: 'external', src: '' });
+  if (!cleanSlug) return Promise.resolve({ ok: false, mode: 'frame', src: '' });
   if (Y8_SRC_CACHE.has(cleanSlug)) return Promise.resolve(Y8_SRC_CACHE.get(cleanSlug));
   const embedPage = `https://www.y8.com/embed/${cleanSlug}`;
   return new Promise((resolve) => {
@@ -528,7 +528,7 @@ function resolveY8Frame(y8Slug) {
         const xfo = String(r.headers['x-frame-options'] || '').toLowerCase();
         if (r.statusCode !== 200 || xfo.includes('sameorigin') || xfo.includes('deny')) {
           r.resume();
-          return cacheAndReturn({ ok: true, mode: 'external', src: `https://www.y8.com/games/${cleanSlug}` });
+          return cacheAndReturn({ ok: true, mode: 'frame', src: embedPage });
         }
         let html = '';
         r.on('data', (c) => {
@@ -554,9 +554,15 @@ function resolveY8Frame(y8Slug) {
             if (innerSrc.startsWith('//')) innerSrc = 'https:' + innerSrc;
             let host = '';
             try { host = new URL(innerSrc).hostname.toLowerCase(); } catch (_) { }
-            // GameDistribution games reject unwhitelisted ancestor domains inside nested iframes.
+            // GameDistribution games only play when framed with Y8's game page as the SDK referrer
+            // (same query Y8 uses on its own game page), so keep them playing in-frame instead of redirecting.
             if (/gamedistribution\.com$/i.test(host)) {
-              return cacheAndReturn({ ok: true, mode: 'external', src: embedPage });
+              let gdSrc = innerSrc;
+              if (!/[?&]gd_sdk_referrer_url=/i.test(gdSrc)) {
+                const sep = gdSrc.includes('?') ? '&' : '?';
+                gdSrc += `${sep}gd_sdk_referrer_url=${encodeURIComponent(`https://www.y8.com/games/${cleanSlug}`)}&key=y8&value=default`;
+              }
+              return cacheAndReturn({ ok: true, mode: 'frame', src: gdSrc });
             }
             if (isKnownEmbeddableY8Host(host)) {
               return cacheAndReturn({ ok: true, mode: 'frame', src: innerSrc });
@@ -564,13 +570,13 @@ function resolveY8Frame(y8Slug) {
             if (host) {
               const hdr = await checkFrameHeaders(innerSrc);
               if (hdr.blocked) {
-                return cacheAndReturn({ ok: true, mode: 'external', src: embedPage });
+                return cacheAndReturn({ ok: true, mode: 'frame', src: embedPage });
               }
               return cacheAndReturn({ ok: true, mode: 'frame', src: innerSrc });
             }
           }
 
-          return cacheAndReturn({ ok: true, mode: 'external', src: embedPage });
+          return cacheAndReturn({ ok: true, mode: 'frame', src: embedPage });
         });
       }
     );
@@ -2134,7 +2140,7 @@ module.exports = async (req, res) => {
 
   if (seg[0] === 'api' && seg[1] === 'y8-src' && seg.length === 2) {
     const y8Slug = String(qs.slug || '').trim();
-    const resObj = y8Slug ? await resolveY8Frame(y8Slug) : { ok: false, mode: 'external', src: '' };
+    const resObj = y8Slug ? await resolveY8Frame(y8Slug) : { ok: false, mode: 'frame', src: '' };
     return send(res, JSON.stringify(resObj), 200, 'application/json; charset=utf-8', {
       'Cache-Control': 'public, max-age=300, s-maxage=300',
     });
@@ -2262,18 +2268,16 @@ module.exports = async (req, res) => {
         }
       }
       const vipBadge = g.is_premium ? `<a class="eg-badge eg-badge-vip" href="/premium" style="position:static;display:inline-block;vertical-align:middle;margin-right:6px">VIP</a>` : '';
-      const playLabel = y8Mode === 'external' ? '&#9654; Launch Game &#8599;' : '&#9654; Play Now';
+      const playLabel = '&#9654; Play Now';
       const subLabel = g.is_premium
         ? '&#11088; VIP Game &middot; Free &middot; No download &middot; Plays in your browser'
-        : y8Mode === 'external'
-          ? 'Free &middot; Opens fullscreen in a clean game window (publisher domain rule)'
-          : y8Mode === 'flash'
-            ? 'Free &middot; Instant Flash player (Ruffle) &middot; No download required'
-            : 'Free &middot; No download &middot; Plays in your browser';
+        : y8Mode === 'flash'
+          ? 'Free &middot; Instant Flash player (Ruffle) &middot; No download required'
+          : 'Free &middot; No download &middot; Plays in your browser';
       const body = `
 <div class="game-layout eg-player-layout">
   <div class="game-main">
-    <div class="player" id="player" data-src="${e(gSrc)}" data-vip-id="${e(appId || '')}" data-y8-slug="${e(y8Slug)}" data-y8-mode="${e(y8Mode)}" data-launch="${y8Mode === 'external' ? 'external' : 'frame'}">
+    <div class="player" id="player" data-src="${e(gSrc)}" data-vip-id="${e(appId || '')}" data-y8-slug="${e(y8Slug)}" data-y8-mode="${e(y8Mode)}" data-launch="frame">
       <div class="cover" style="background-image:url('${e(bgImg)}')">
         <div class="cover-in">
           <img src="${e(assetUrl(g.thumb))}" alt="${e(g.title)}" width="200" height="150">
