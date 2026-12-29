@@ -1,0 +1,20 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# The site is rendered by the Node handler in api/index.js, which runs as a
+# Netlify Function (netlify/functions/site.mjs). The build only collects the
+# static files, so PHP sources and data files are never published.
+[build]
+  command = "rm -rf dist && mkdir -p dist && cp -r assets uploads robots.txt ads.txt app-ads.txt dist/"
+  publish = "dist"
+
+# Files the handler reads from disk at runtime (same list as vercel.json).
+[functions.site]
+  included_files = [
+    "data/catalog.json",
+    "data/y8_games.json",
+    "data/premium_games.json",
+    "includes/seed_content.php",
+    "head.txt",
+    "ads.txt",
+    "app-ads.txt",
+  ]
