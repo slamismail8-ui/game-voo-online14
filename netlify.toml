@@ -1,0 +1,65 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "18"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = [
+    "api/index.js",
+    "data/catalog.json",
+    "data/y8_games.json",
+    "data/premium_games.json",
+    "includes/seed_content.php",
+    "includes/mcp_server.js",
+    "head.txt",
+    "ads.txt",
+    "app-ads.txt",
+    "robots.txt"
+  ]
+
+# Explicit static passthroughs served directly from Netlify Edge CDN
+[[redirects]]
+  from = "/assets/*"
+  to = "/assets/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/uploads/*"
+  to = "/uploads/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/robots.txt"
+  to = "/robots.txt"
+  status = 200
+
+[[redirects]]
+  from = "/ads.txt"
+  to = "/ads.txt"
+  status = 200
+
+[[redirects]]
+  from = "/app-ads.txt"
+  to = "/app-ads.txt"
+  status = 200
+
+[[redirects]]
+  from = "/google6fc1f558a106b9a5.html"
+  to = "/google6fc1f558a106b9a5.html"
+  status = 200
+
+# Force root homepage through the serverless app (no static index.html)
+[[redirects]]
+  from = "/"
+  to = "/.netlify/functions/server"
+  status = 200
+  force = true
+
+# Route all other dynamic pages & API endpoints to the serverless app
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/server/:splat"
+  status = 200
