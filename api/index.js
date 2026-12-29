@@ -2376,6 +2376,10 @@ ${renderAd(st, 'game_related', true)}`;
     }
   }
 
+  if (seg.length === 1 && seg[0] === 'privacy') {
+    return redirect(res, '/privacy-policy', 301);
+  }
+
   if (seg.length === 1) {
     const p = st.pages.find((x) => x.slug === seg[0]);
     if (p) {

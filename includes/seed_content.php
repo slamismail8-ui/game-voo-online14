@@ -21,26 +21,29 @@ HTML, 1];
 
 $pages['privacy-policy'] = ['Privacy Policy', <<<'HTML'
 <p><em>Last updated: {year}</em></p>
-<p>This Privacy Policy explains how <strong>{site_name}</strong> ("we", "us", "our"), available at {site_url}, collects, uses and protects information when you visit our website. By using the site you agree to the practices described here.</p>
+<p>This Privacy Policy explains how <strong>{site_name}</strong> ("we", "us", "our"), covering both our website at {site_url} and the <strong>Gamevoo Online</strong> Android app (package name <code>com.gamevoo.online</code>), collects, uses, and protects information when you use our services. By visiting the site or using the app, you agree to the practices described here.</p>
 <h2>Information we collect</h2>
-<p>We do not require you to create an account to play games or read articles. We may collect limited technical information automatically, such as your IP address, browser type, device type, referring page and the pages you view. If you contact us through the contact form, we store the name, email address and message you submit so that we can reply.</p>
+<p>We do not require you to create an account to play games or read articles. We may collect limited technical information automatically, such as IP address, browser or device type, operating system version, referring page, and pages viewed. Inside the Android app, your favorites, recently played games, and preferences are stored locally on your device. If you contact us through the contact form or by email, we store the name, email address, and message you submit solely to reply.</p>
+<h2>Advertising &amp; Android Advertising ID (Unity Ads / Google AdSense)</h2>
+<p>Our Android app uses <strong>Unity Ads</strong> (by Unity Technologies) to display advertisements. Unity Ads may collect and process your device's <strong>Advertising ID</strong> (<code>com.google.android.gms.permission.AD_ID</code>), IP address, device model, operating system, app usage events, and ad interaction metrics for advertising delivery, analytics, and fraud prevention. You can review Unity's privacy policy at <a href="https://unity.com/legal/privacy-policy" rel="nofollow noopener" target="_blank">unity.com/legal/privacy-policy</a>.</p>
+<p>You can reset or delete your Android Advertising ID or opt out of personalised ads anytime on your Android device via <strong>Settings &rarr; Privacy &rarr; Ads</strong> (or <strong>Settings &rarr; Google &rarr; Ads</strong>).</p>
+<p>On the website, we may use third-party vendors, including Google, to serve ads. Third-party vendors use cookies to serve ads based on prior visits to this or other websites. You may opt out of personalised advertising at <a href="https://www.google.com/settings/ads" rel="nofollow noopener" target="_blank">Google Ads Settings</a> or <a href="https://www.aboutads.info" rel="nofollow noopener" target="_blank">www.aboutads.info</a>. Learn more at <a href="https://policies.google.com/technologies/partner-sites" rel="nofollow noopener" target="_blank">policies.google.com/technologies/partner-sites</a>.</p>
+<h2>Notifications</h2>
+<p>The Gamevoo Online Android app may send optional local notifications (such as game recommendations and reminders to continue playing). These notifications are scheduled locally on your device and you can turn them off at any time in your device's app notification settings.</p>
 <h2>Cookies and similar technologies</h2>
-<p>Cookies are small files stored on your device. We and our partners use cookies and similar technologies to keep the site working, remember preferences such as light or dark mode, understand how the site is used, and show advertising. You can control or delete cookies in your browser settings; some features may not work properly if cookies are disabled.</p>
-<h2>Advertising (Google AdSense)</h2>
-<p>We use third-party vendors, including Google, to serve ads on this website. Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to our site and/or other sites on the Internet.</p>
-<p>You may opt out of personalised advertising by visiting <a href="https://www.google.com/settings/ads" rel="nofollow noopener" target="_blank">Google Ads Settings</a>. You can also opt out of some third-party vendors' use of cookies for personalised advertising by visiting <a href="https://www.aboutads.info" rel="nofollow noopener" target="_blank">www.aboutads.info</a>. Learn more about how Google uses data at <a href="https://policies.google.com/technologies/partner-sites" rel="nofollow noopener" target="_blank">policies.google.com/technologies/partner-sites</a>.</p>
+<p>Cookies and local storage are small files saved on your device to keep the site working, remember preferences (such as favorites and display mode), measure performance, and display advertising. You can control or delete cookies in your browser settings; some features may not work properly if cookies are disabled.</p>
 <h2>Third-party games and content</h2>
-<p>Games on {site_name} are provided by independent developers and game platforms and are loaded inside frames from their servers. Those providers may collect their own data and use their own cookies. We do not control their practices, so please review their privacy policies.</p>
+<p>Games available on {site_name} and in the Gamevoo Online app are provided by independent developers and third-party game platforms (such as Y8 and Playhop) and are loaded inside embedded frames. Those providers may collect their own technical data and use their own cookies or storage. We do not control their practices, so please review their respective privacy policies.</p>
 <h2>How we use information</h2>
-<p>We use information to operate and improve the website, keep it secure, respond to messages, measure performance and display advertising. We do not sell your personal information.</p>
+<p>We use information to operate, maintain, and improve the website and app, keep our services secure, respond to user messages, prevent fraud, measure performance, and display advertising. We do not sell your personal information.</p>
 <h2>Children's privacy</h2>
-<p>Our website is intended for a general audience and is not directed at children under 13. We do not knowingly collect personal information from children under 13. If you believe a child has provided us with personal data, contact us and we will delete it.</p>
-<h2>Your rights</h2>
-<p>Depending on where you live, you may have the right to access, correct or delete personal data we hold about you, or to object to certain processing. To make a request, email <a href="mailto:{email}">{email}</a>.</p>
+<p>Our website and Android app are intended for a general teen and adult audience (ages 13+) and are not directed at children under 13. We do not knowingly collect personal information from children under 13. If you believe a child under 13 has provided personal data to us, please contact us and we will promptly delete it.</p>
+<h2>Data retention &amp; your rights</h2>
+<p>Depending on where you live, you may have the right to access, correct, or delete personal data we hold about you, or to object to certain processing. Since we do not require accounts, most app data stays locally on your device and is removed when you clear app storage or uninstall the app. For any data request, email <a href="mailto:{email}">{email}</a>.</p>
 <h2>Changes to this policy</h2>
-<p>We may update this policy from time to time. The latest version will always be available on this page.</p>
+<p>We may update this Privacy Policy from time to time. The latest version will always be published at <a href="{site_url}privacy-policy">{site_url}privacy-policy</a>.</p>
 <h2>Contact</h2>
-<p>If you have any questions about this Privacy Policy, contact us at <a href="mailto:{email}">{email}</a>.</p>
+<p>If you have any questions about this Privacy Policy or the Gamevoo Online app, contact us at <a href="mailto:{email}">{email}</a> or via our <a href="{site_url}contact-us">contact form</a>.</p>
 HTML, 1];
 
 $pages['terms-of-service'] = ['Terms of Service', <<<'HTML'
